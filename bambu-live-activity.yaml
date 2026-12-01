@@ -48,10 +48,11 @@ blueprint:
         text: {}
 
     finish_image:
-      name: Bild bei Druckende (Optional)
+      name: Bild kurz vor Druckende (Optional)
       description: >-
         Kamera oder Bild-Entität des Druckers (z. B. camera.x1c_kamera oder image.p1s_kamera).
-        Ist eine gewählt, kommt bei Druckende zusätzlich eine Benachrichtigung mit einem Foto vom fertigen Druck.
+        Ist eine gewählt, kommt etwa eine Minute vor Druckende zusätzlich eine Benachrichtigung mit einem Foto vom Druck.
+        Bei Druckende selbst ist das Bild oft unbrauchbar, weil der Drucker dann Licht oder Kamera umschaltet.
         Die Live-Aktivität selbst kann unter iOS keine Bilder anzeigen. Leer lassen, um kein Bild zu senden.
       default: ""
       selector:
@@ -112,7 +113,18 @@ blueprint:
 # starten die Automation nicht neu und lassen den Timer also weiterlaufen.
 mode: restart
 
+trigger_variables:
+  end_sensor_tv: !input sensor_end_time
+
 trigger:
+  # Foto etwa eine Minute vor Druckende. Löst nur beim Wechsel auf true aus, also einmal pro Druck.
+  # Die obere Grenze verhindert, dass eine veraltete Endzeit vom letzten Druck sofort auslöst.
+  - platform: template
+    id: snapshot
+    value_template: >-
+      {% set e = as_timestamp(states(end_sensor_tv), none) %}
+      {% set n = as_timestamp(now()) %}
+      {{ e is not none and e - 60 <= n <= e + 120 }}
   # not_to bzw. to ignorieren reine Attribut-Änderungen, die sonst ebenfalls auslösen würden
   - platform: state
     entity_id: !input sensor_status
@@ -158,9 +170,11 @@ variables:
   raw_st: "{{ states(sensor_status_var) | lower }}"
   prog: "{{ states(sensor_progress_var) | int(0) }}"
   end: "{{ states(sensor_end_time_var) }}"
+  # Eine Endzeit in der Vergangenheit ist veraltet (z. B. vom letzten Druck): dann lieber --:--
+  end_ts: "{{ as_timestamp(end, none) }}"
   end_time_str: >-
-    {{ as_timestamp(end) | timestamp_custom('%H:%M') if end not in
-    ['unavailable', 'unknown', 'None'] else '--:--' }}
+    {{ end_ts | timestamp_custom('%H:%M') if end_ts is not none
+       and end_ts >= as_timestamp(now()) - 60 else '--:--' }}
   is_error: "{{ raw_st in ['failed', 'pause'] }}"
   icon_color: "{{ color_error_var if is_error else color_normal_var }}"
 
@@ -228,16 +242,45 @@ condition:
            and to_p // progress_step_var != from_p // progress_step_var %}
         {# Der Status kann schon idle sein, bevor der Fortschritt die 100 erreicht #}
         {% set late_finish = raw_st == 'idle' and to_p == 100 and 0 <= from_p < 100 %}
-        {{ (phase == 'active' and crossed and interval_ok) or late_finish }}
+        {# Erstes Prozent: Vorbereitung (Kalibrieren, Aufheizen) ist vorbei. Die Endzeit stand
+           während der Vorbereitung still und ist jetzt neu berechnet, also sofort senden #}
+        {% set started = from_p == 0 and to_p > 0 %}
+        {{ (phase == 'active' and (started or (crossed and interval_ok))) or late_finish }}
+      {% elif trigger.id == 'snapshot' %}
+        {# entity_picture bleibt auch bei unavailable gesetzt, liefert dann aber kein Bild #}
+        {{ phase == 'active' and finish_image_var not in ['', none]
+           and states(finish_image_var) not in ['unavailable', 'unknown']
+           and state_attr(finish_image_var, 'entity_picture') is not none }}
       {% else %}
         {% set to_t = as_timestamp(trigger.to_state.state, none) %}
         {% set from_t = as_timestamp(from_raw, none) %}
+        {# Eine vergangene Endzeit stammt vom letzten Druck und zählt wie keine #}
+        {% set from_stale = from_t is none or from_t < as_timestamp(now()) - 60 %}
         {# Die erste gültige Endzeit eines Drucks sofort senden, sonst nur bei großen Sprüngen #}
-        {{ phase == 'active' and to_t is not none and (from_t is none or
+        {{ phase == 'active' and to_t is not none and (from_stale or
            (interval_ok and (to_t - from_t) | abs >= eta_threshold_var * 60)) }}
       {% endif %}
 
 action:
+  # Foto kurz vor Druckende als eigene Benachrichtigung. Eigener Tag, damit sie die
+  # Live-Aktivität nicht ersetzt. entity_picture enthält einen Zugriffstoken, über den die
+  # App das Bild beim Empfang lädt. Das funktioniert für camera- und image-Entitäten.
+  - if:
+      - condition: template
+        value_template: "{{ trigger.id == 'snapshot' }}"
+    then:
+      - action: !input notify_service
+        data:
+          title: "{{ printer_title_var }}"
+          message: "Gleich fertig! So sieht dein Druck aus."
+          data:
+            tag: "{{ dynamic_tag }}_bild"
+            url: "{{ tap_url_var }}"
+            image: "{{ state_attr(finish_image_var, 'entity_picture') }}"
+            notification_icon: mdi:printer-3d-nozzle
+            notification_icon_color: "{{ color_normal_var }}"
+      - stop: "Foto gesendet"
+
   # TEIL A: Fehler-Push-Nachricht (Läuft parallel zur Live-Aktivität)
   - choose:
       - conditions:
@@ -297,25 +340,6 @@ action:
                 progress_max: 100
                 notification_icon: mdi:printer-3d-check
                 notification_icon_color: "{{ color_normal_var }}"
-          # Foto vom fertigen Druck als eigene Benachrichtigung. Eigener Tag, damit sie die
-          # Live-Aktivität nicht ersetzt. entity_picture enthält einen Zugriffstoken, über den die
-          # App das Bild beim Empfang lädt. Das funktioniert für camera- und image-Entitäten.
-          - if:
-              - condition: template
-                value_template: >-
-                  {{ finish_image_var not in ['', none]
-                     and state_attr(finish_image_var, 'entity_picture') is not none }}
-            then:
-              - action: !input notify_service
-                data:
-                  title: "{{ printer_title_var }}"
-                  message: "So sieht dein fertiger Druck aus."
-                  data:
-                    tag: "{{ dynamic_tag }}_bild"
-                    url: "{{ tap_url_var }}"
-                    image: "{{ state_attr(finish_image_var, 'entity_picture') }}"
-                    notification_icon: mdi:printer-3d-check
-                    notification_icon_color: "{{ color_normal_var }}"
           - delay: "00:15:00"
           - action: !input notify_service
             data:
