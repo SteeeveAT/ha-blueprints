@@ -1,83 +1,109 @@
 blueprint:
   name: "Bambu Lab 3D-Drucker: iOS Live Activity"
-  description: >-
-    Erstellt eine iOS Live Activity für deinen Drucker inkl. deutscher Status-Übersetzung.
-    Zeigt Fortschrittsbalken und Restzeit an und warnt bei Fehlern.
-    Updates werden gedrosselt, damit das Push-Limit der Companion App (500 pro Tag und Gerät) nicht erreicht wird.
+  description:
+    Erstellt eine iOS Live Activity für deinen Drucker inkl. deutscher
+    Status-Übersetzung. Zeigt Fortschrittsbalken und Restzeit an und warnt bei Fehlern.
+    Updates werden gedrosselt, damit das Push-Limit der Companion App (500 pro Tag
+    und Gerät) nicht erreicht wird.
   domain: automation
   input:
     notify_service:
       name: Benachrichtigungsdienst (iPhone)
-      description: "Der notify-Dienst deines iPhones, z. B. notify.mobile_app_iphone"
+      description: Der notify-Dienst deines iPhones, z. B. notify.mobile_app_iphone
       selector:
         text: {}
-
     printer_title:
       name: Titel der Live-Aktivität
-      description: "Der Name, der ganz oben in der Benachrichtigung stehen soll."
-      default: "Bambu Lab Drucker"
+      description: Der Name, der ganz oben in der Benachrichtigung stehen soll.
+      default: Bambu Lab Drucker
       selector:
         text: {}
-
     sensor_status:
       name: Status-Sensor (Druckstatus)
-      description: "Die Entität für den Druckstatus (endet meist auf _druckstatus)."
+      description: Die Entität für den Druckstatus (endet meist auf _druckstatus).
       selector:
         entity:
           domain: sensor
-
     sensor_progress:
       name: Fortschritts-Sensor (%)
-      description: "Die Entität für den prozentualen Druckfortschritt."
+      description: Die Entität für den prozentualen Druckfortschritt.
       selector:
         entity:
           domain: sensor
-
     sensor_end_time:
       name: Endzeit-Sensor
-      description: "Die Entität für die berechnete Endzeit."
+      description: Die Entität für die berechnete Endzeit.
       selector:
         entity:
           domain: sensor
-
     tap_url:
       name: Aktion beim Antippen (Optional)
-      description: "Dashboard-Pfad (z.B. /lovelace/14) oder Kamera (/?entity_id=camera.deine_kamera). Leer lassen für den Standard."
+      description:
+        Dashboard-Pfad (z.B. /lovelace/14) oder Kamera (/?entity_id=camera.deine_kamera).
+        Leer lassen für den Standard.
       default: ""
       selector:
         text: {}
-
     finish_image:
       name: Bild kurz vor Druckende (Optional)
-      description: >-
-        Kamera oder Bild-Entität des Druckers (z. B. camera.x1c_kamera oder image.p1s_kamera).
-        Ist eine gewählt, kommt etwa eine Minute vor Druckende zusätzlich eine Benachrichtigung mit einem Foto vom Druck.
-        Bei Druckende selbst ist das Bild oft unbrauchbar, weil der Drucker dann Licht oder Kamera umschaltet.
-        Die Live-Aktivität selbst kann unter iOS keine Bilder anzeigen. Leer lassen, um kein Bild zu senden.
+      description:
+        Kamera oder Bild-Entität des Druckers (z. B. camera.x1c_kamera
+        oder image.p1s_kamera). Ist eine gewählt, kommt etwa eine Minute vor Druckende
+        zusätzlich eine Benachrichtigung mit einem Foto vom Druck. Bei einer Kamera
+        speichert HA ein Foto unter /config/www (über /local ohne Anmeldung abrufbar)
+        und hängt es an. Bei Druckende selbst ist das Bild oft unbrauchbar, weil der
+        Drucker dann Licht oder Kamera umschaltet. Die Live-Aktivität selbst kann
+        unter iOS keine Bilder anzeigen. Leer lassen, um kein Bild zu senden.
       default: ""
       selector:
         entity:
           domain:
             - camera
             - image
-
+    fallback_image:
+      name: Ersatzbild (Optional)
+      description:
+        Bild-Entität, die gesendet wird, solange bzw. falls die Kamera
+        kein Foto liefert, z. B. image.p1s_titelbild (Modell-Vorschau). Nur wirksam,
+        wenn oben eine Kamera gewählt ist. Liefert die Kamera ein Foto, ersetzt es
+        das Ersatzbild in derselben Benachrichtigung.
+      default: ""
+      selector:
+        entity:
+          domain: image
+    image_base_url:
+      name: Basis-Adresse für Bilder (Optional)
+      description:
+        Vollständige Adresse deines Home Assistant, z. B. https://ha.example.com.
+        Wird vor Bild-Links gesetzt, weil die iOS-App relative Pfade teils an einen
+        falschen Server schickt (Fehler 404). Leer lassen, um relative Pfade zu senden.
+      default: ""
+      selector:
+        text: {}
     color_normal:
       name: Farbe (Normalbetrieb)
-      description: "Wähle die Farbe für den normalen Druck (z. B. Bambu-Grün)."
-      default: [0, 174, 66]
+      description: Wähle die Farbe für den normalen Druck (z. B. Bambu-Grün).
+      default:
+        - 0
+        - 174
+        - 66
       selector:
         color_rgb: {}
-
     color_error:
       name: Farbe (Fehler)
-      description: "Wähle die Farbe für Warnungen und Pausen."
-      default: [244, 67, 54] # Entspricht #F44336
+      description: Wähle die Farbe für Warnungen und Pausen.
+      default:
+        - 244
+        - 67
+        - 54
       selector:
         color_rgb: {}
-
     progress_step:
       name: Fortschritts-Schrittweite
-      description: "Die Live-Aktivität wird nur aktualisiert, wenn der Fortschritt ein Vielfaches dieses Werts überschreitet. 5 % sind maximal 20 Updates pro Druck."
+      description:
+        Die Live-Aktivität wird nur aktualisiert, wenn der Fortschritt
+        ein Vielfaches dieses Werts überschreitet. 5 % sind maximal 20 Updates pro
+        Druck.
       default: 5
       selector:
         number:
@@ -85,10 +111,12 @@ blueprint:
           max: 25
           step: 1
           unit_of_measurement: "%"
-
+          mode: slider
     min_update_interval:
       name: Mindestabstand zwischen Updates
-      description: "Gilt für Routine-Updates: Fortschritt, Endzeit und Arbeitsschritte wie Filamentwechsel. Start, Pause, Fehler und Ende werden immer sofort gesendet."
+      description:
+        "Gilt für Routine-Updates: Fortschritt, Endzeit und Arbeitsschritte
+        wie Filamentwechsel. Start, Pause, Fehler und Ende werden immer sofort gesendet."
       default: 5
       selector:
         number:
@@ -96,10 +124,13 @@ blueprint:
           max: 60
           step: 1
           unit_of_measurement: min
-
+          mode: slider
     eta_threshold:
       name: Endzeit-Schwelle
-      description: "Eine geänderte Endzeit löst nur dann ein eigenes Update aus, wenn sie mindestens um diesen Wert springt. Kleinere Änderungen werden beim nächsten Fortschritts-Update mitgeschickt."
+      description:
+        Eine geänderte Endzeit löst nur dann ein eigenes Update aus, wenn
+        sie mindestens um diesen Wert springt. Kleinere Änderungen werden beim nächsten
+        Fortschritts-Update mitgeschickt.
       default: 10
       selector:
         number:
@@ -107,201 +138,203 @@ blueprint:
           max: 120
           step: 1
           unit_of_measurement: min
-
-# restart bleibt nötig: Ein neuer Druck muss den 15-Minuten-Timer nach "Fertig" abbrechen,
-# sonst löscht dieser die neue Live-Aktivität. Trigger, die an der condition scheitern,
-# starten die Automation nicht neu und lassen den Timer also weiterlaufen.
+          mode: slider
 mode: restart
-
 trigger_variables:
   end_sensor_tv: !input sensor_end_time
-
-trigger:
-  # Foto etwa eine Minute vor Druckende. Löst nur beim Wechsel auf true aus, also einmal pro Druck.
-  # Die obere Grenze verhindert, dass eine veraltete Endzeit vom letzten Druck sofort auslöst.
-  - platform: template
-    id: snapshot
-    value_template: >-
-      {% set e = as_timestamp(states(end_sensor_tv), none) %}
-      {% set n = as_timestamp(now()) %}
-      {{ e is not none and e - 60 <= n <= e + 120 }}
-  # not_to bzw. to ignorieren reine Attribut-Änderungen, die sonst ebenfalls auslösen würden
-  - platform: state
-    entity_id: !input sensor_status
-    id: status
-    not_to: ["offline", "unavailable", "unknown"]
-  # Verbindungsabbrüche erst nach 5 Minuten werten, damit die Aktivität bei kurzen
-  # Aussetzern nicht beendet und neu gestartet wird (300 s, siehe condition)
-  - platform: state
-    entity_id: !input sensor_status
-    id: status
-    to: ["offline", "unavailable", "unknown"]
-    for: "00:05:00"
-  - platform: state
-    entity_id: !input sensor_progress
-    id: progress
-    to: ~
-  - platform: state
-    entity_id: !input sensor_end_time
-    id: end_time
-    to: ~
-
 variables:
-  # Blueprint-Inputs in Template-Variablen laden
   sensor_status_var: !input sensor_status
   sensor_progress_var: !input sensor_progress
   sensor_end_time_var: !input sensor_end_time
-
-  # Lade die RGB-Werte aus dem Color-Picker
   color_normal_rgb: !input color_normal
   color_error_rgb: !input color_error
-
-  # Formatiere die RGB-Liste (z.B. [0, 174, 66]) in einen Hex-String (#00ae42) für iOS
-  color_normal_var: "{{ '#%02x%02x%02x' | format(color_normal_rgb[0], color_normal_rgb[1], color_normal_rgb[2]) }}"
-  color_error_var: "{{ '#%02x%02x%02x' | format(color_error_rgb[0], color_error_rgb[1], color_error_rgb[2]) }}"
+  color_normal_var:
+    "{{ '#%02x%02x%02x' | format(color_normal_rgb[0], color_normal_rgb[1],
+    color_normal_rgb[2]) }}"
+  color_error_var:
+    "{{ '#%02x%02x%02x' | format(color_error_rgb[0], color_error_rgb[1],
+    color_error_rgb[2]) }}"
   tap_url_var: !input tap_url
   finish_image_var: !input finish_image
+  fallback_image_var: !input fallback_image
+  image_base_raw: !input image_base_url
+  img_base: "{{ (image_base_raw or '') | trim | regex_replace('/+$', '') }}"
   printer_title_var: !input printer_title
   progress_step_var: !input progress_step
   min_update_interval_var: !input min_update_interval
   eta_threshold_var: !input eta_threshold
-
-  # Logik und Berechnungen
   raw_st: "{{ states(sensor_status_var) | lower }}"
   prog: "{{ states(sensor_progress_var) | int(0) }}"
   end: "{{ states(sensor_end_time_var) }}"
-  # Eine Endzeit in der Vergangenheit ist veraltet (z. B. vom letzten Druck): dann lieber --:--
   end_ts: "{{ as_timestamp(end, none) }}"
-  end_time_str: >-
-    {{ end_ts | timestamp_custom('%H:%M') if end_ts is not none
-       and end_ts >= as_timestamp(now()) - 60 else '--:--' }}
+  end_time_str:
+    "{{ end_ts | timestamp_custom('%H:%M') if end_ts is not none\n   and
+    end_ts >= as_timestamp(now()) - 60 else '--:--' }}"
   is_error: "{{ raw_st in ['failed', 'pause'] }}"
   icon_color: "{{ color_error_var if is_error else color_normal_var }}"
-
-  # Phase des Druckers: error, done, off oder active
-  done_states: ["finish", "finished", "done"]
-  off_states: ["offline", "idle", "unavailable", "unknown"]
-  phase: >-
-    {% if is_error %}error{% elif raw_st in done_states or (raw_st == 'idle' and prog == 100)
-    %}done{% elif raw_st in off_states %}off{% else %}active{% endif %}
-
-  # last_triggered zählt nur Läufe, die die condition passiert haben, also echte Updates
-  interval_ok: >-
-    {{ as_timestamp(now()) - as_timestamp(this.attributes.last_triggered, 0)
-       >= min_update_interval_var * 60 }}
-
-  # Generiert einen einzigartigen Tag je Drucker
-  dynamic_tag: "bambu_{{ sensor_status_var | replace('.', '_') }}"
-
-  # Das Wörterbuch für die Übersetzungen
-  st_text: >-
-    {% set map = {
-      "failed": "Fehler",
-      "finish": "Fertig",
-      "idle": "Bereit",
-      "init": "Initialisiert",
-      "offline": "Offline",
-      "pause": "Pausiert",
-      "prepare": "Bereitet Druck vor",
-      "running": "Druckt",
-      "slicing": "Berechnet Druckdaten",
-      "unknown": "Unbekannt"
-    } %}
-    {{ map.get(raw_st, raw_st | replace('_', ' ') | title) }}
-
-# Entscheidet, ob dieser Trigger ein Update wert ist. Jedes Update ist ein Push.
-condition:
+  done_states:
+    - finish
+    - finished
+    - done
+  off_states:
+    - offline
+    - idle
+    - unavailable
+    - unknown
+  phase:
+    "{% if is_error %}error{% elif raw_st in done_states or (raw_st == 'idle'
+    and prog == 100) %}done{% elif raw_st in off_states %}off{% else %}active{% endif
+    %}"
+  interval_ok:
+    "{{ as_timestamp(now()) - as_timestamp(this.attributes.last_triggered,
+    0)\n   >= min_update_interval_var * 60 }}"
+  dynamic_tag: bambu_{{ sensor_status_var | replace('.', '_') }}
+  st_text:
+    "{% set map = {\n  \"failed\": \"Fehler\",\n  \"finish\": \"Fertig\",\n
+    \ \"idle\": \"Bereit\",\n  \"init\": \"Initialisiert\",\n  \"offline\": \"Offline\",\n
+    \ \"pause\": \"Pausiert\",\n  \"prepare\": \"Bereitet Druck vor\",\n  \"running\":
+    \"Druckt\",\n  \"slicing\": \"Berechnet Druckdaten\",\n  \"unknown\": \"Unbekannt\"\n}
+    %} {{ map.get(raw_st, raw_st | replace('_', ' ') | title) }}"
+triggers:
+  - trigger: template
+    id: snapshot
+    value_template:
+      "{% set e = as_timestamp(states(end_sensor_tv), none) %} {% set
+      n = as_timestamp(now()) %} {{ e is not none and e - 60 <= n <= e + 120 }}"
+  - trigger: state
+    entity_id: !input sensor_status
+    id: status
+    not_to:
+      - offline
+      - unavailable
+      - unknown
+  - trigger: state
+    entity_id: !input sensor_status
+    id: status
+    to:
+      - offline
+      - unavailable
+      - unknown
+    for: 00:05:00
+  - trigger: state
+    entity_id: !input sensor_progress
+    id: progress
+    to:
+  - trigger: state
+    entity_id: !input sensor_end_time
+    id: end_time
+    to:
+conditions:
   - condition: template
-    value_template: >-
-      {% set live = ['active', 'error'] %}
-      {% set from_raw = trigger.from_state.state if trigger.from_state else 'unknown' %}
-      {% set from_st = from_raw | lower %}
-      {% if trigger.id == 'status' %}
-        {# Aussetzer unter 300 s: Die Aktivität läuft noch, also gilt der Drucker davor als aktiv #}
-        {% set short_outage = from_st in ['offline', 'unavailable', 'unknown']
-           and trigger.from_state
-           and as_timestamp(trigger.to_state.last_changed)
-               - as_timestamp(trigger.from_state.last_changed) < 300 %}
-        {% set from_phase = 'active' if short_outage
-           else 'error' if from_st in ['failed', 'pause']
-           else 'done' if from_st in done_states or (from_st == 'idle' and prog == 100)
-           else 'off' if from_st in off_states
-           else 'active' %}
-        {# Pausen und Fehler nie drosseln, auch nicht als Arbeitsschritt wie paused_filament_runout #}
-        {% set urgent = (raw_st ~ ' ' ~ from_st) is search('paus|fail') %}
-        {% if phase != from_phase %}
-          {# Zwischen off und done ist kein Update nötig: Die Aktivität ist beendet oder läuft aus #}
-          {{ phase in live or from_phase in live }}
-        {% else %}
-          {{ phase in live and (urgent or interval_ok) }}
-        {% endif %}
-      {% elif trigger.id == 'progress' %}
-        {% set to_p = trigger.to_state.state | int(-1) %}
-        {% set from_p = from_st | int(-1) %}
-        {% set crossed = to_p >= 0 and from_p >= 0
-           and to_p // progress_step_var != from_p // progress_step_var %}
-        {# Der Status kann schon idle sein, bevor der Fortschritt die 100 erreicht #}
-        {% set late_finish = raw_st == 'idle' and to_p == 100 and 0 <= from_p < 100 %}
-        {# Erstes Prozent: Vorbereitung (Kalibrieren, Aufheizen) ist vorbei. Die Endzeit stand
-           während der Vorbereitung still und ist jetzt neu berechnet, also sofort senden #}
-        {% set started = from_p == 0 and to_p > 0 %}
-        {{ (phase == 'active' and (started or (crossed and interval_ok))) or late_finish }}
-      {% elif trigger.id == 'snapshot' %}
-        {# entity_picture bleibt auch bei unavailable gesetzt, liefert dann aber kein Bild #}
-        {{ phase == 'active' and finish_image_var not in ['', none]
-           and states(finish_image_var) not in ['unavailable', 'unknown']
-           and state_attr(finish_image_var, 'entity_picture') is not none }}
-      {% else %}
-        {% set to_t = as_timestamp(trigger.to_state.state, none) %}
-        {% set from_t = as_timestamp(from_raw, none) %}
-        {# Eine vergangene Endzeit stammt vom letzten Druck und zählt wie keine #}
-        {% set from_stale = from_t is none or from_t < as_timestamp(now()) - 60 %}
-        {# Die erste gültige Endzeit eines Drucks sofort senden, sonst nur bei großen Sprüngen #}
-        {{ phase == 'active' and to_t is not none and (from_stale or
-           (interval_ok and (to_t - from_t) | abs >= eta_threshold_var * 60)) }}
-      {% endif %}
-
-action:
-  # Foto kurz vor Druckende als eigene Benachrichtigung. Eigener Tag, damit sie die
-  # Live-Aktivität nicht ersetzt. entity_picture enthält einen Zugriffstoken, über den die
-  # App das Bild beim Empfang lädt. Das funktioniert für camera- und image-Entitäten.
+    value_template:
+      "{% set live = ['active', 'error'] %} {% set from_raw = trigger.from_state.state
+      if trigger.from_state else 'unknown' %} {% set from_st = from_raw | lower %} {%
+      if trigger.id == 'status' %}\n  {# Aussetzer unter 300 s: Die Aktivität läuft
+      noch, also gilt der Drucker davor als aktiv #}\n  {% set short_outage = from_st
+      in ['offline', 'unavailable', 'unknown']\n     and trigger.from_state\n     and
+      as_timestamp(trigger.to_state.last_changed)\n         - as_timestamp(trigger.from_state.last_changed)
+      < 300 %}\n  {% set from_phase = 'active' if short_outage\n     else 'error' if
+      from_st in ['failed', 'pause']\n     else 'done' if from_st in done_states or
+      (from_st == 'idle' and prog == 100)\n     else 'off' if from_st in off_states\n
+      \    else 'active' %}\n  {# Pausen und Fehler nie drosseln, auch nicht als Arbeitsschritt
+      wie paused_filament_runout #}\n  {% set urgent = (raw_st ~ ' ' ~ from_st) is search('paus|fail')
+      %}\n  {% if phase != from_phase %}\n    {# Zwischen off und done ist kein Update
+      nötig: Die Aktivität ist beendet oder läuft aus #}\n    {{ phase in live or from_phase
+      in live }}\n  {% else %}\n    {{ phase in live and (urgent or interval_ok) }}\n
+      \ {% endif %}\n{% elif trigger.id == 'progress' %}\n  {% set to_p = trigger.to_state.state
+      | int(-1) %}\n  {% set from_p = from_st | int(-1) %}\n  {% set crossed = to_p
+      >= 0 and from_p >= 0\n     and to_p // progress_step_var != from_p // progress_step_var
+      %}\n  {# Der Status kann schon idle sein, bevor der Fortschritt die 100 erreicht
+      #}\n  {% set late_finish = raw_st == 'idle' and to_p == 100 and 0 <= from_p <
+      100 %}\n  {# Erstes Prozent: Vorbereitung (Kalibrieren, Aufheizen) ist vorbei.
+      Die Endzeit stand\n     während der Vorbereitung still und ist jetzt neu berechnet,
+      also sofort senden #}\n  {% set started = from_p == 0 and to_p > 0 %}\n  {{ (phase
+      == 'active' and (started or (crossed and interval_ok))) or late_finish }}\n{%
+      elif trigger.id == 'snapshot' %}\n  {# entity_picture bleibt auch bei unavailable
+      gesetzt, liefert dann aber kein Bild #}\n  {{ phase == 'active' and finish_image_var
+      not in ['', none]\n     and states(finish_image_var) not in ['unavailable', 'unknown']\n
+      \    and state_attr(finish_image_var, 'entity_picture') is not none }}\n{% else
+      %}\n  {% set to_t = as_timestamp(trigger.to_state.state, none) %}\n  {% set from_t
+      = as_timestamp(from_raw, none) %}\n  {# Eine vergangene Endzeit stammt vom letzten
+      Druck und zählt wie keine #}\n  {% set from_stale = from_t is none or from_t <
+      as_timestamp(now()) - 60 %}\n  {# Die erste gültige Endzeit eines Drucks sofort
+      senden, sonst nur bei großen Sprüngen #}\n  {{ phase == 'active' and to_t is not
+      none and (from_stale or\n     (interval_ok and (to_t - from_t) | abs >= eta_threshold_var
+      * 60)) }}\n{% endif %}"
+actions:
   - if:
       - condition: template
         value_template: "{{ trigger.id == 'snapshot' }}"
     then:
-      - action: !input notify_service
-        data:
-          title: "{{ printer_title_var }}"
-          message: "Gleich fertig! So sieht dein Druck aus."
-          data:
-            tag: "{{ dynamic_tag }}_bild"
-            url: "{{ tap_url_var }}"
-            image: "{{ state_attr(finish_image_var, 'entity_picture') }}"
-            notification_icon: mdi:printer-3d-nozzle
-            notification_icon_color: "{{ color_normal_var }}"
-      - stop: "Foto gesendet"
-
-  # TEIL A: Fehler-Push-Nachricht (Läuft parallel zur Live-Aktivität)
+      - if:
+          - condition: template
+            value_template: "{{ finish_image_var.startswith('camera.') }}"
+        then:
+          - variables:
+              fallback_ok:
+                "{{ fallback_image_var not in ['', none]\n   and states(fallback_image_var)
+                not in ['unavailable', 'unknown']\n   and state_attr(fallback_image_var,
+                'entity_picture') is not none }}"
+              snap_file: "{{ dynamic_tag }}_bild.jpg"
+          - action: !input notify_service
+            data:
+              title: "{{ printer_title_var }}"
+              message: Gleich fertig!
+              data:
+                "{% set d = {'tag': dynamic_tag ~ '_bild', 'url': tap_url_var,\n            'notification_icon':
+                'mdi:printer-3d-nozzle',\n            'notification_icon_color': color_normal_var}
+                %}\n{% if fallback_ok %}\n  {% set d = dict(d, image=img_base ~ state_attr(fallback_image_var,
+                'entity_picture')) %}\n{% endif %} {{ d }}"
+          - action: camera.snapshot
+            target:
+              entity_id: "{{ finish_image_var }}"
+            data:
+              filename: /config/www/{{ snap_file }}
+          - action: !input notify_service
+            data:
+              title: "{{ printer_title_var }}"
+              message: Gleich fertig! So sieht dein Druck aus.
+              data:
+                tag: "{{ dynamic_tag }}_bild"
+                url: "{{ tap_url_var }}"
+                image:
+                  "{{ img_base }}/local/{{ snap_file }}?v={{ now().timestamp() | int
+                  }}"
+                push:
+                  interruption-level: passive
+                notification_icon: mdi:printer-3d-nozzle
+                notification_icon_color: "{{ color_normal_var }}"
+        else:
+          - action: !input notify_service
+            data:
+              title: "{{ printer_title_var }}"
+              message: Gleich fertig! So sieht dein Druck aus.
+              data:
+                tag: "{{ dynamic_tag }}_bild"
+                url: "{{ tap_url_var }}"
+                image:
+                  "{{ img_base }}{{ state_attr(finish_image_var, 'entity_picture')
+                  }}"
+                notification_icon: mdi:printer-3d-nozzle
+                notification_icon_color: "{{ color_normal_var }}"
+      - stop: Foto gesendet
   - choose:
       - conditions:
           - condition: template
-            value_template: >-
-              {{ is_error and trigger is defined and trigger.entity_id == sensor_status_var 
-                 and trigger.from_state is defined 
-                  and trigger.from_state.state not in ['pause', 'failed'] }}
+            value_template:
+              "{{ is_error and trigger is defined and trigger.entity_id ==
+              sensor_status_var\n   and trigger.from_state is defined\n    and trigger.from_state.state
+              not in ['pause', 'failed'] }}"
         sequence:
           - action: !input notify_service
             data:
-              title: "⚠️ {{ printer_title_var }} Fehler"
+              title: ⚠️ {{ printer_title_var }} Fehler
               message: "{{ st_text }}"
               data:
                 url: "{{ tap_url_var }}"
                 notification_icon: mdi:printer-3d-alert
                 notification_icon_color: "{{ color_error_var }}"
-
-  # TEIL B: Steuerung der iOS Live Activity
   - choose:
-      # 1. DRUCKT / AKTIV (Alles außer offline, idle oder fertig)
       - conditions:
           - condition: template
             value_template: "{{ phase in ['active', 'error'] }}"
@@ -309,8 +342,9 @@ action:
           - action: !input notify_service
             data:
               title: "{{ printer_title_var }}"
-              message: >-
-                {% if is_error %}Aktion erforderlich!{% else %}Fertig um {{ end_time_str }} Uhr{% endif %}
+              message:
+                "{% if is_error %}Aktion erforderlich!{% else %}Fertig um {{ end_time_str
+                }} Uhr{% endif %}"
               data:
                 tag: "{{ dynamic_tag }}"
                 live_update: true
@@ -319,10 +353,10 @@ action:
                 critical_text: "{{ st_text }}"
                 progress: "{{ prog }}"
                 progress_max: 100
-                notification_icon: "{{ 'mdi:printer-3d-alert' if is_error else 'mdi:printer-3d-nozzle' }}"
+                notification_icon:
+                  "{{ 'mdi:printer-3d-alert' if is_error else 'mdi:printer-3d-nozzle'
+                  }}"
                 notification_icon_color: "{{ icon_color }}"
-
-      # 2. DRUCK FERTIG
       - conditions:
           - condition: template
             value_template: "{{ phase == 'done' }}"
@@ -330,24 +364,22 @@ action:
           - action: !input notify_service
             data:
               title: "{{ printer_title_var }}"
-              message: "Der Druck ist fertig!"
+              message: Der Druck ist fertig!
               data:
                 tag: "{{ dynamic_tag }}"
                 live_update: true
                 url: "{{ tap_url_var }}"
-                critical_text: "Fertig"
+                critical_text: Fertig
                 progress: 100
                 progress_max: 100
                 notification_icon: mdi:printer-3d-check
                 notification_icon_color: "{{ color_normal_var }}"
-          - delay: "00:15:00"
+          - delay: 00:15:00
           - action: !input notify_service
             data:
               message: clear_notification
               data:
                 tag: "{{ dynamic_tag }}"
-
-      # 3. OFFLINE / IDLE (Live-Aktivität sofort beenden)
       - conditions:
           - condition: template
             value_template: "{{ phase == 'off' }}"
